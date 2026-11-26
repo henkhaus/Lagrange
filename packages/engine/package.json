@@ -1,0 +1,8 @@
+{
+  "name": "@codename/engine",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "main": "src/index.ts",
+  "scripts": { "test": "node --test test/*.test.ts" }
+}

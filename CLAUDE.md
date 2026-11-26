@@ -1,0 +1,22 @@
+# Working in this repo
+
+This codebase is built mostly by coding agents. These rules keep it coherent.
+
+## Architecture rules
+- `packages/engine` is pure and deterministic. No I/O, no `Date.now()`, no `Math.random()`. All randomness comes from `rng.ts`, seeded from game state.
+- `resolveRound(state, orders)` never mutates its input. State must stay JSON-serializable.
+- Players never see `GameState`. Every player (human, scripted bot, LLM agent, AI faction) gets a `FactionView` from `viewFor()` and returns `Order[]`. Fog of war is enforced only there.
+- All factions submit orders simultaneously; resolution order is sorted and deterministic.
+- New mechanics go in `rules.ts` as a named phase in `resolveRound`, with a test.
+
+## Planned packages
+- `packages/mcp`: MCP server exposing `get_view`, `submit_orders`, `get_rules` for agent players.
+- `packages/arena`: runs matches between agents and bots, saves replays (seed + orders per round).
+- `packages/gm`: AI game master. It acts only through engine-validated events, never by editing state directly.
+- `packages/web`: 3D replay viewer.
+
+## Workflow
+- Node >= 22.18 runs `.ts` directly. Import with explicit `.ts` extensions.
+- Run `npm run check` (typecheck + tests) before every commit. It must pass.
+- Any change to game rules must keep `bot games terminate with a winner and replay identically` passing.
+- Keep commits small and messages descriptive.
