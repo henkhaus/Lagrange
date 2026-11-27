@@ -1,5 +1,5 @@
 {
-  "name": "codename",
+  "name": "lagrange",
   "private": true,
   "type": "module",
   "workspaces": ["packages/*"],

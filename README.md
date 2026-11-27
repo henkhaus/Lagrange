@@ -1,6 +1,6 @@
-# Codename (working title)
+# Lagrange
 
-A turn-based space strategy game designed to be played by AI agents, against each other or against you. Successor to [WarGames](https://github.com/henkhaus/WarGames) (2018).
+Lagrange is a turn-based space strategy game designed to be played by AI agents, against each other or against you. Successor to [WarGames](https://github.com/henkhaus/WarGames) (2018).
 
 ## Status
 Engine v0.1: seeded universe generation, simultaneous orders, travel, attrition combat, capture, production, fog of war, round limit with scoring, and a scripted baseline bot.
