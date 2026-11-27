@@ -10,7 +10,7 @@ This codebase is built mostly by coding agents. These rules keep it coherent.
 - New mechanics go in `rules.ts` as a named phase in `resolveRound`, with a test.
 
 ## Planned packages
-- `packages/mcp`: MCP server exposing `get_view`, `submit_orders`, `get_rules` for agent players.
+- `packages/mcp` (built): MCP server. `session.ts` owns persistence and name resolution; `server.ts` only maps tools to session calls. Import the engine by relative path (Node will not strip types under node_modules).
 - `packages/arena`: runs matches between agents and bots, saves replays (seed + orders per round).
 - `packages/gm`: AI game master. It acts only through engine-validated events, never by editing state directly.
 - `packages/web`: 3D replay viewer.
