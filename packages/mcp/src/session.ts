@@ -59,7 +59,7 @@ export class GameStore {
     const state = createGame({
       seed,
       maxRounds: opts.maxRounds,
-      factions: [{ id: "you", name: "You" }, { id: "rival", name: "Rival" }],
+      factions: [{ id: "you", name: "Concord" }, { id: "rival", name: "Hegemony" }],
     });
     const rec: GameRecord = { id, you: "you", bots: ["rival"], state, history: [] };
     this.save(rec);
@@ -157,7 +157,8 @@ export function renderView(rec: GameRecord): string {
     ships.length ? ships.map((s) => `${s.id} ${s.type} ${stat(s.type)}`).join(", ") : "none";
   const lines: string[] = [];
 
-  lines.push(`Game ${rec.id}, round ${v.round} of ${v.maxRounds}. Score: you ${score(state, rec.you)}, rival ${score(state, rec.bots[0])}.`);
+  lines.push(`Game ${rec.id}, round ${v.round} of ${v.maxRounds}. You command the Concord against the Hegemony (the Rival).`);
+  lines.push(`Score: you ${score(state, rec.you)}, rival ${score(state, rec.bots[0])}.`);
   if (v.winner) lines.push(`GAME OVER. Winner: ${v.winner === rec.you ? "you" : "Rival"}.`);
   lines.push(`Industry to spend this round: ${v.budget}. Supply: ${v.supply.fielded}/${v.supply.cap} ships.`);
 

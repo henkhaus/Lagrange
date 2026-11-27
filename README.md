@@ -34,6 +34,12 @@ Each round, every faction receives a `FactionView` (only what its sensors can se
 5. **AI game master**: events, diplomacy, and narrative layered on top of the rules.
 6. **Web viewer**: 3D replays in the browser.
 
+## Play in the browser
+```
+npm run build:web      # writes packages/web/dist/index.html
+```
+Open the file in any browser. It is a 16-bit style client that runs the whole engine in the page: you command the Concord against the Hegemony bot, drag the starmap to rotate it, queue moves and builds, and pick blockers on the battle screen. Games save in the browser.
+
 ## Watch a game
 ```
 npm run watch          # seed 1

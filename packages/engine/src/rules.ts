@@ -242,6 +242,7 @@ function fight(state: GameState, battle: PendingBattle, blocks: Block[], log: Lo
   const survivors = battle.attackers.filter((id) => state.ships[id]);
 
   let result = "";
+  let captured: (() => void) | null = null;
   if (sys.shields === 0 && survivors.length) {
     const power = new Map<FactionId, number>();
     for (const id of survivors) power.set(state.ships[id].owner, (power.get(state.ships[id].owner) ?? 0) + SHIPS[state.ships[id].type].power);
@@ -251,7 +252,7 @@ function fight(state: GameState, battle: PendingBattle, blocks: Block[], log: Lo
     sys.maxShields = maxShieldsFor(sys.industry, true);
     sys.shields = Math.ceil(sys.maxShields / 2);
     result = `${state.factions[winner].name} captures ${sys.name}`;
-    log("captured", result, previous ? [winner, previous] : [winner]);
+    captured = () => log("captured", result, previous ? [winner, previous] : [winner]);
   }
   const defenderName = battle.defender ? state.factions[battle.defender].name : "neutral";
   const card = [`Battle at ${sys.name} (${defenderName} defends)`];
@@ -262,6 +263,7 @@ function fight(state: GameState, battle: PendingBattle, blocks: Block[], log: Lo
   card.push(`  Shields: ${shieldsBefore} -> ${result ? 0 : sys.shields} of ${result ? maxShieldsFor(sys.industry, battle.defender !== null) : sys.maxShields}`);
   if (result) card.push(`  Result: ${result}`);
   log("battle", card.join("\n"), visible);
+  captured?.();
 }
 
 // ---------------------------------------------------------------- end of round

@@ -15,7 +15,7 @@ This codebase is built mostly by coding agents. These rules keep it coherent.
 - `packages/mcp` (built): MCP server. `session.ts` owns persistence and name resolution; `server.ts` only maps tools to session calls. Import the engine by relative path (Node will not strip types under node_modules).
 - `packages/arena`: runs matches between agents and bots, saves replays (seed + orders per round).
 - `packages/gm`: AI game master. It acts only through engine-validated events, never by editing state directly.
-- `packages/web`: 3D replay viewer.
+- `packages/web` (built): 16-bit style browser client. Runs the engine in the page against the greedy bot; renders only from `viewFor` plus the player's own ships. `npm run build:web` inlines everything into `dist/index.html`. Next: replay viewer.
 
 ## Workflow
 - Node >= 22.18 runs `.ts` directly. Import with explicit `.ts` extensions.
