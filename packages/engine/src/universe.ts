@@ -1,5 +1,6 @@
 import { createRng } from "./rng.ts";
-import type { Faction, Fleet, GameState, StarSystem, Vec3 } from "./types.ts";
+import { ID_PREFIX, maxShieldsFor } from "./ships.ts";
+import type { Faction, GameState, Ship, ShipType, StarSystem, Vec3 } from "./types.ts";
 
 const NAMES = [
   "Achernar", "Alcor", "Aldebaran", "Algol", "Altair", "Antares", "Arcturus",
@@ -49,12 +50,15 @@ export function createGame(opts: NewGameOptions): GameState {
     const name = names.length
       ? names.splice(rng.int(names.length), 1)[0]
       : `System-${placed.length}`;
+    const industry = 1 + rng.int(3);
     const sys: StarSystem = {
       id: `s${placed.length}`,
       name,
       pos,
       owner: null,
-      industry: 1 + rng.int(3),
+      industry,
+      shields: maxShieldsFor(industry, false),
+      maxShields: maxShieldsFor(industry, false),
     };
     placed.push(sys);
     systems[sys.id] = sys;
@@ -77,26 +81,34 @@ export function createGame(opts: NewGameOptions): GameState {
   }
 
   const factions: Record<string, Faction> = {};
-  const fleets: Record<string, Fleet> = {};
+  const ships: Record<string, Ship> = {};
   let seq = 0;
+  const starting: ShipType[] = ["cruiser", "frigate", "frigate", "interceptor", "interceptor"];
   opts.factions.forEach((f, i) => {
-    factions[f.id] = { id: f.id, name: f.name, speed: 2, sensorRange: 6, eliminated: false };
+    factions[f.id] = { id: f.id, name: f.name, sensorRange: 6, eliminated: false };
     const home = homes[i];
     home.owner = f.id;
     home.industry = 3;
-    const id = `f${seq++}`;
-    fleets[id] = { id, owner: f.id, ships: 10, at: home.id, transit: null };
+    home.maxShields = maxShieldsFor(3, true);
+    home.shields = home.maxShields;
+    for (const type of starting) {
+      const id = `${ID_PREFIX[type]}${seq++}`;
+      ships[id] = { id, type, owner: f.id, at: home.id, transit: null };
+    }
   });
 
   return {
     seed: opts.seed,
     round: 0,
     diameter,
+    phase: "orders",
     systems,
-    fleets,
+    ships,
     factions,
+    pendingBattles: [],
+    pendingBuilds: [],
     events: [],
-    nextFleetSeq: seq,
+    nextShipSeq: seq,
     winner: null,
     maxRounds: opts.maxRounds ?? 150,
   };

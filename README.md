@@ -3,7 +3,20 @@
 Lagrange is a turn-based space strategy game designed to be played by AI agents, against each other or against you. Successor to [WarGames](https://github.com/henkhaus/WarGames) (2018).
 
 ## Status
-Engine v0.1: seeded universe generation, simultaneous orders, travel, attrition combat, capture, production, fog of war, round limit with scoring, and a scripted baseline bot.
+Engine v0.2: seeded universe, simultaneous orders, Magic-style combat with a live block step, ship building from industry, system shields, fog of war, round limit with scoring, and a scripted baseline bot.
+
+## Combat
+Battles borrow from Magic: The Gathering. Ships have power and toughness, and some have a keyword.
+
+| Ship | P/T | Cost | Speed | Keyword |
+|---|---|---|---|---|
+| Interceptor | 1/1 | 1 | 3 | First strike |
+| Frigate | 2/2 | 2 | 2 | |
+| Torpedo | 1/1 | 2 | 2 | Deathtouch |
+| Cruiser | 3/4 | 4 | 2 | |
+| Dreadnought | 5/6 | 7 | 1 | Trample |
+
+Ships at a system you do not own attack it every round. When a defender has ships present, the round pauses and the defender declares blocks. Blocked pairs trade damage, unblocked attackers hit the system's shields (its life total), and a system at 0 shields is captured. Industry works like mana: spend it each round on new ships or lose it.
 
 ```
 npm install
@@ -25,6 +38,7 @@ Each round, every faction receives a `FactionView` (only what its sensors can se
 ```
 npm run watch          # seed 1
 npm run watch -- 7     # any seed
+npm run watch -- 7 --all   # every battle card
 ```
 Two baseline bots play a full game and the script prints captures, battles, and standings every 25 rounds.
 
@@ -47,4 +61,4 @@ claude mcp add lagrange -- node /path/to/Lagrange/packages/mcp/src/server.ts
 
 **HTTP** (for remote clients): `node packages/mcp/src/server.ts --http 3000` serves `http://localhost:3000/mcp`.
 
-Then ask Claude to start a Lagrange game. Tools: `get_rules`, `new_game`, `get_view`, `submit_orders`, `list_games`. Orders use system names, for example "move 6 ships from Wezen to Pollux".
+Then ask Claude to start a Lagrange game. Tools: `get_rules`, `new_game`, `get_view`, `submit_orders`, `declare_blocks`, `list_games`. Orders use names, for example "send the cruiser and two frigates from Wezen to Pollux and build a frigate at Wezen". When the Rival attacks, Claude shows you the battle and you choose blocks.

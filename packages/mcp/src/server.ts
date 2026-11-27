@@ -15,7 +15,7 @@ import { z } from "zod";
 import { GameStore, RULES, renderView } from "./session.ts";
 
 export function buildServer(store: GameStore): McpServer {
-  const server = new McpServer({ name: "lagrange", version: "0.1.0" });
+  const server = new McpServer({ name: "lagrange", version: "0.2.0" });
   const text = (t: string) => ({ content: [{ type: "text" as const, text: t }] });
   const fail = (e: unknown) => ({ ...text(`Error: ${(e as Error).message}`), isError: true });
 
@@ -46,7 +46,7 @@ export function buildServer(store: GameStore): McpServer {
   }, async () => {
     const games = store.list();
     return text(games.length
-      ? games.map((g) => `${g.id}: round ${g.round}${g.winner ? `, won by ${g.winner}` : ""}`).join("\n")
+      ? games.map((g) => `${g.id}: round ${g.round}${g.phase === "blocks" ? ", waiting for blocks" : ""}${g.winner ? `, won by ${g.winner}` : ""}`).join("\n")
       : "No games yet. Use new_game.");
   });
 
@@ -61,15 +61,25 @@ export function buildServer(store: GameStore): McpServer {
   server.registerTool("submit_orders", {
     title: "Submit orders",
     description:
-      "Submit all your orders for this round. The Rival moves at the same time and the round resolves immediately. " +
-      "Systems can be referred to by name. An empty list passes the round.",
+      "Submit all your moves and builds for this round. The Rival acts at the same time. " +
+      "If the Rival attacks a system where you have ships, the round pauses and you must call declare_blocks. " +
+      "Systems and ship types can be given by name. An empty list passes the round.",
     inputSchema: {
       game_id: z.string(),
-      orders: z.array(z.object({
-        from: z.string().describe("System where you have docked ships"),
-        to: z.string().describe("Destination system"),
-        ships: z.number().int().positive().optional().describe("Ships to send; omit to send all"),
-      })),
+      orders: z.array(z.discriminatedUnion("action", [
+        z.object({
+          action: z.literal("move"),
+          from: z.string().describe("System where your ships are docked"),
+          to: z.string().describe("Destination system"),
+          ships: z.array(z.string()).optional()
+            .describe('Ship ids ("F3") or types ("frigate", one ship each). Omit to send every docked ship.'),
+        }),
+        z.object({
+          action: z.literal("build"),
+          at: z.string().describe("One of your systems"),
+          ship: z.enum(["interceptor", "frigate", "torpedo", "cruiser", "dreadnought"]),
+        }),
+      ])),
     },
   }, async ({ game_id, orders }) => {
     try {
@@ -77,6 +87,22 @@ export function buildServer(store: GameStore): McpServer {
       const note = rejected.length ? `Rejected orders:\n${rejected.map((r) => `  ${r}`).join("\n")}\n\n` : "";
       return text(`${note}${renderView(rec)}`);
     } catch (e) { return fail(e); }
+  });
+
+  server.registerTool("declare_blocks", {
+    title: "Declare blocks",
+    description:
+      "When a battle pauses the round, assign your defending ships to block attackers, then the battle resolves. " +
+      "Each blocker blocks one attacker; several blockers may gang up on one attacker. An empty list means no blocks.",
+    inputSchema: {
+      game_id: z.string(),
+      blocks: z.array(z.object({
+        blocker: z.string().describe("Your ship id"),
+        attacker: z.string().describe("Attacking ship id"),
+      })),
+    },
+  }, async ({ game_id, blocks }) => {
+    try { return text(renderView(store.declareBlocks(game_id, blocks))); } catch (e) { return fail(e); }
   });
 
   return server;

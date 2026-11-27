@@ -7,7 +7,9 @@ This codebase is built mostly by coding agents. These rules keep it coherent.
 - `resolveRound(state, orders)` never mutates its input. State must stay JSON-serializable.
 - Players never see `GameState`. Every player (human, scripted bot, LLM agent, AI faction) gets a `FactionView` from `viewFor()` and returns `Order[]`. Fog of war is enforced only there.
 - All factions submit orders simultaneously; resolution order is sorted and deterministic.
-- New mechanics go in `rules.ts` as a named phase in `resolveRound`, with a test.
+- New mechanics go in `rules.ts` as a named phase, with a test.
+- A round has two phases: `resolveRound` (orders, travel, battle detection) and, when a defender has ships at a battle, `resolveBlocks` (combat, capture, builds, scoring). `playRound` in `play.ts` runs both for scripted players.
+- Combat is deterministic and Magic-style. Ship stats live only in `ships.ts`. The battle-lab tests in `engine.test.ts` cover each keyword; add one for any new keyword.
 
 ## Planned packages
 - `packages/mcp` (built): MCP server. `session.ts` owns persistence and name resolution; `server.ts` only maps tools to session calls. Import the engine by relative path (Node will not strip types under node_modules).
