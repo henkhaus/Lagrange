@@ -20,3 +20,10 @@ Each round, every faction receives a `FactionView` (only what its sensors can se
 4. **AI factions**: persistent opponents with distinct doctrine and personality.
 5. **AI game master**: events, diplomacy, and narrative layered on top of the rules.
 6. **Web viewer**: 3D replays in the browser.
+
+## Watch a game
+```
+npm run watch          # seed 1
+npm run watch -- 7     # any seed
+```
+Two baseline bots play a full game and the script prints captures, battles, and standings every 25 rounds.

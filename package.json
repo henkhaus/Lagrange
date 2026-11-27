@@ -7,7 +7,8 @@
   "scripts": {
     "test": "npm test --workspaces",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "check": "npm run typecheck && npm test"
+    "check": "npm run typecheck && npm test",
+    "watch": "node scripts/watch.ts"
   },
   "devDependencies": { "typescript": "^5.9.0", "@types/node": "^22.0.0" }
 }
