@@ -284,11 +284,14 @@ function finishBlocks(mine: Block[]) {
   game.history[game.history.length - 1].blocks = blocks;
 }
 
-function afterRound() {
+function afterRound(defense = "") {
   save();
   const st = game.state;
-  const events = st.events.filter((e) => e.round === st.round && (e.visibleTo.length === 0 || e.visibleTo.includes(YOU)) && e.kind !== "arrived");
-  const text = events.length ? events.map((e) => e.text).join("\n\n") : "Quiet round. Nothing stirs.";
+  const defended = new Set(st.events.filter((e) => e.round === st.round && e.kind === "battle" && e.text.includes("(Concord defends)"))
+    .map((e) => e.text));
+  const events = st.events.filter((e) => e.round === st.round && (e.visibleTo.length === 0 || e.visibleTo.includes(YOU))
+    && e.kind !== "arrived" && !(defense && defended.has(e.text)) && !(e.kind === "battle" && e.text.includes("is under attack")));
+  const text = [defense, ...events.map((e) => e.text)].filter(Boolean).join("\n\n") || "Quiet round. Nothing stirs.";
   say(`ROUND ${st.round}\n${text}`);
   if (selected && !view().systems.find((s) => s.id === selected)) selected = homeId();
   render();
@@ -296,58 +299,136 @@ function afterRound() {
 
 // ------------------------------------------------------------ battle screen
 
+interface Forecast {
+  dead: Set<string>;
+  shields: Record<string, number>;
+  falls: Record<string, boolean>;
+  toShields: Map<string, number>; // attacker -> damage it deals to shields
+}
+
+/** Run the real engine on a copy with the current blocks to show exactly what will happen. */
+function forecast(blocks: Block[]): Forecast {
+  const after = resolveBlocks(game.state, { [YOU]: blocks, [RIVAL]: greedyBlocks(viewFor(game.state, RIVAL)) });
+  const v = view();
+  const dead = new Set<string>();
+  const shields: Record<string, number> = {}, falls: Record<string, boolean> = {};
+  const toShields = new Map<string, number>();
+  for (const b of v.blocksNeeded) {
+    for (const a of b.attackers) if (!after.ships[a.id]) dead.add(a.id);
+    for (const id of b.blockers) if (!after.ships[id]) dead.add(id);
+    falls[b.system] = after.systems[b.system].owner !== YOU;
+    shields[b.system] = falls[b.system] ? 0 : after.systems[b.system].shields;
+    for (const a of b.attackers) {
+      const blockedBy = blocks.filter((x) => x.attacker === a.id);
+      const st = SHIPS[a.type];
+      if (!blockedBy.length) { toShields.set(a.id, st.power); continue; }
+      if (!st.keywords.includes("trample")) continue;
+      const absorb = blockedBy.reduce((n, x) => n + SHIPS[v.yourShips.find((y) => y.id === x.blocker)!.type].toughness, 0);
+      if (st.power > absorb) toShields.set(a.id, st.power - absorb);
+    }
+  }
+  return { dead, shields, falls, toShields };
+}
+
 function openBattle() {
   assign = new Map(); pickBlocker = null;
   $("battle").classList.add("open");
   renderBattle();
 }
 
+const shipChip = (id: string, type: ShipType, owner: string, extra = "", attrs = "") =>
+  `<button class="chip ${extra}" ${attrs}><img alt="" src="${spriteUrl(type, owner)}"><span>${id}<br><small>${statText(type)}</small></span></button>`;
+
 function renderBattle() {
   const v = view();
+  const blocks = [...assign].map(([blocker, attacker]) => ({ blocker, attacker }));
+  const f = forecast(blocks);
   $("battleWin").innerHTML = v.blocksNeeded.map((b) => {
     const s = v.systems.find((x) => x.id === b.system)!;
-    const pct = s.maxShields ? Math.round(((s.shields ?? 0) / s.maxShields) * 100) : 0;
-    const incoming = b.attackers.filter((a) => ![...assign.values()].includes(a.id)).reduce((n, a) => n + SHIPS[a.type].power, 0);
+    const max = s.maxShields ?? 1, now = s.shields ?? 0, next = f.shields[b.system];
+    const lostYours = b.blockers.filter((id) => f.dead.has(id)).length;
+    const killed = b.attackers.filter((a) => f.dead.has(a.id)).length;
+    const verdict = f.falls[b.system]
+      ? `<div class="verdict bad">${esc(s.name.toUpperCase())} FALLS</div>`
+      : `<div class="verdict good">${esc(s.name.toUpperCase())} HOLDS</div>`;
+    const lanes = b.attackers.map((a) => {
+      const blockers = [...assign].filter(([, at]) => at === a.id).map(([bl]) => bl);
+      const hit = f.toShields.get(a.id);
+      const result = [
+        f.dead.has(a.id) ? `<span class="good">DESTROYED</span>` : "",
+        hit ? `<span class="bad">-${hit} SHIELDS</span>` : "",
+        !f.dead.has(a.id) && !hit ? `<span class="muted">STOPPED</span>` : "",
+      ].join(" ");
+      return `<div class="lane${pickBlocker ? " target" : ""}" data-lane="${a.id}">
+        <div class="side-a">${shipChip(a.id, a.type, a.owner, f.dead.has(a.id) ? "dies" : "", `data-lane="${a.id}"`)}</div>
+        <div class="vsx">VS</div>
+        <div class="side-b">${blockers.length ? blockers.map((id) => shipChip(id, v.yourShips.find((y) => y.id === id)!.type, YOU,
+          f.dead.has(id) ? "assigned dies" : "assigned", `data-blocker="${id}"`)).join("") : `<span class="open-slot" data-lane="${a.id}">UNBLOCKED</span>`}</div>
+        <div class="result">${result}</div>
+      </div>`;
+    }).join("");
+    const reserves = b.blockers.filter((id) => !assign.has(id));
     return `<h2>BATTLE AT ${esc(s.name.toUpperCase())}</h2>
-      <div class="row muted"><span>SHIELDS ${s.shields}/${s.maxShields}</span><span>UNBLOCKED DAMAGE ${incoming}</span></div>
-      <div class="bar"><i style="width:${pct}%"></i></div>
-      <div class="vs">HEGEMONY ATTACKS</div>
-      <div class="row">${b.attackers.map((a) => {
-        const by = [...assign].filter(([, at]) => at === a.id).map(([bl]) => bl);
-        return `<button class="chip${by.length ? " assigned" : ""}" data-attacker="${a.id}"><img alt="" src="${spriteUrl(a.type, a.owner)}">
-          <span>${a.id}<br><small>${statText(a.type)}${by.length ? " ⟵ " + by.join(",") : ""}</small></span></button>`;
-      }).join("")}</div>
-      <div class="vs" style="color:var(--you)">YOUR BLOCKERS</div>
-      <div class="row">${b.blockers.map((id) => {
-        const t = v.yourShips.find((x) => x.id === id)!.type;
-        const on = assign.get(id);
-        return `<button class="chip${pickBlocker === id ? " on" : on ? " assigned" : ""}" data-blocker="${id}"><img alt="" src="${spriteUrl(t, YOU)}">
-          <span>${id}<br><small>${statText(t)}${on ? " → " + on : ""}</small></span></button>`;
-      }).join("")}</div>`;
+      ${verdict}
+      <div class="row muted"><span>SHIELDS ${now} → ${next} of ${max}</span><span>YOU LOSE ${lostYours}</span><span>THEY LOSE ${killed}</span></div>
+      <div class="bar"><i style="width:${Math.round((next / max) * 100)}%"></i><u style="width:${Math.round(((now - next) / max) * 100)}%"></u></div>
+      <div class="lanes">${lanes}</div>
+      <div class="vs" style="color:var(--you)">YOUR RESERVES${reserves.length ? "" : ": all assigned"}</div>
+      <div class="row">${reserves.map((id) => shipChip(id, v.yourShips.find((y) => y.id === id)!.type, YOU,
+        `${pickBlocker === id ? "on" : ""} ${f.dead.has(id) ? "dies" : ""}`, `data-blocker="${id}"`)).join("")}</div>`;
   }).join("<hr style='border-color:#fff3;margin:14px 0'>") + `
-    <p class="muted" style="margin:12px 0">${pickBlocker ? `Now tap the attacker ${pickBlocker} should block.` : "Tap one of your ships, then the attacker it blocks. Tap a blocker again to free it."}</p>
+    <p class="muted" style="margin:12px 0">${pickBlocker
+      ? `Now tap the attacker ${pickBlocker} should block.`
+      : "Each attacker gets a row. Tap one of your reserves, then the row it should block. Unblocked attackers hit the shields. Tap a blocker to send it back. The forecast updates as you go."}</p>
     <div class="row"><button class="cmd" id="autoBlocks">SUGGEST</button><button class="cmd" id="clearBlocks">CLEAR</button>
     <button class="cmd go" id="fight">FIGHT!</button></div>`;
 }
 
 $("battleWin").addEventListener("click", (e) => {
-  const el = (e.target as HTMLElement).closest("button");
-  if (!el) return;
-  if (el.dataset.blocker) {
+  const target = e.target as HTMLElement;
+  const el = target.closest("button");
+  const lane = target.closest("[data-lane]") as HTMLElement | null;
+  if (el?.dataset.blocker) {
     const id = el.dataset.blocker;
     if (assign.has(id)) { assign.delete(id); pickBlocker = null; }
     else pickBlocker = pickBlocker === id ? null : id;
-  } else if (el.dataset.attacker && pickBlocker) { assign.set(pickBlocker, el.dataset.attacker); pickBlocker = null; }
-  else if (el.id === "autoBlocks") { assign = new Map(greedyBlocks(view()).map((b) => [b.blocker, b.attacker])); pickBlocker = null; }
-  else if (el.id === "clearBlocks") { assign.clear(); pickBlocker = null; }
-  else if (el.id === "fight") {
-    finishBlocks([...assign].map(([blocker, attacker]) => ({ blocker, attacker })));
-    $("battle").classList.remove("open");
-    afterRound();
-    return;
-  }
+  } else if (lane && pickBlocker) { assign.set(pickBlocker, lane.dataset.lane!); pickBlocker = null; }
+  else if (el?.id === "autoBlocks") { assign = new Map(greedyBlocks(view()).map((b) => [b.blocker, b.attacker])); pickBlocker = null; }
+  else if (el?.id === "clearBlocks") { assign.clear(); pickBlocker = null; }
+  else if (el?.id === "fight") { fight(); return; }
+  else return;
   renderBattle();
 });
+
+function fight() {
+  const blocks = [...assign].map(([blocker, attacker]) => ({ blocker, attacker }));
+  const f = forecast(blocks);
+  const v = view();
+  const summary = v.blocksNeeded.map((b) => {
+    const name = sysName(b.system);
+    const lost = b.blockers.filter((id) => f.dead.has(id));
+    const killed = b.attackers.filter((a) => f.dead.has(a.id)).map((a) => a.id);
+    return `BATTLE AT ${name.toUpperCase()}\n` +
+      `You destroyed: ${killed.length ? killed.join(", ") : "nothing"}\n` +
+      `You lost: ${lost.length ? lost.join(", ") : "nothing"}\n` +
+      (f.falls[b.system] ? `${name} has fallen to the Hegemony.` : `${name} holds. Shields at ${f.shields[b.system]}.`);
+  }).join("\n\n");
+  const done = () => {
+    finishBlocks(blocks);
+    $("battle").classList.remove("open");
+    afterRound(summary);
+  };
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { done(); return; }
+  // Play it out: lanes clash one at a time, then the shield bar drains.
+  const lanes = [...document.querySelectorAll<HTMLElement>("#battleWin .lane")];
+  ($("fight") as HTMLButtonElement).disabled = true;
+  lanes.forEach((lane, i) => setTimeout(() => {
+    lane.classList.add("clash");
+    lane.querySelectorAll(".dies").forEach((c) => c.classList.add("boom"));
+  }, 180 * i));
+  setTimeout(() => document.querySelectorAll<HTMLElement>("#battleWin .bar u").forEach((u) => u.classList.add("drain")), 180 * lanes.length);
+  setTimeout(done, 180 * lanes.length + 900);
+}
 
 // ------------------------------------------------------------ dialog
 
@@ -372,7 +453,9 @@ $("rulesWin").innerHTML = `<h2>HOW TO PLAY</h2>
   <p><b>Each round</b> you queue moves and builds, then END TURN. The Hegemony moves at the same time.</p>
   <p><b>Industry</b> from your systems buys ships. Spend it or lose it. Supply cap: 6 + 3 per system.</p>
   <p><b>Ships at a system you do not own attack it</b> every round. Unblocked damage hits its shields. At 0 shields it falls.</p>
-  <p><b>When you are attacked</b>, the battle screen opens: assign blockers like a card game. Blocked ships trade damage.</p>
+  <p><b>Battles</b> work like a card game. Each attacking ship either gets blocked or hits the shields.</p>
+  <p>A blocked pair trades damage: each deals its first number (power) to the other. A ship dies when damage reaches its second number (toughness). Several of your ships can gang up on one attacker.</p>
+  <p>When you defend, the battle screen shows one row per attacker and a live forecast: which ships die, how far the shields drop, and whether the system holds. Damage heals after each battle.</p>
   <div class="list" style="max-height:none">${SHIP_TYPES.map((t) => `<div class="chip"><img alt="" src="${spriteUrl(t, YOU)}"><span>${t.toUpperCase()} cost ${SHIPS[t].cost}, speed ${SHIPS[t].speed}<br><small>${statText(t)}</small></span></div>`).join("")}</div>
   <p class="muted">FS first strike: hits first. DT deathtouch: any damage kills. TR trample: excess damage hits shields.</p>
   <p class="muted">Highest score at round ${150} wins: 100 per system, 20 per industry, plus fleet value.</p>

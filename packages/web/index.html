@@ -73,7 +73,25 @@ box-shadow:0 0 0 3px #1b1b3a,inset 0 0 0 2px #0006;padding:12px 14px}
 .overlay .win{width:min(620px,100%);max-height:92vh;overflow:auto}
 .vs{font:12px "Press Start 2P",monospace;color:var(--rival);margin:10px 0 6px}
 .bar{height:12px;background:#0009;border:2px solid #fff;border-radius:3px;overflow:hidden;margin:4px 0 10px}
-.bar i{display:block;height:100%;background:linear-gradient(90deg,#3ee07a,#c9f25a)}
+.bar{display:flex}.bar i{display:block;height:100%;background:linear-gradient(90deg,#3ee07a,#c9f25a)}
+.bar u{display:block;height:100%;background:repeating-linear-gradient(90deg,#ff4d6d 0 4px,#a3123a 4px 8px);transition:opacity .8s}
+.bar u.drain{opacity:0}
+.verdict{font:13px "Press Start 2P",monospace;padding:8px 10px;margin:4px 0 8px;border-radius:4px;text-align:center}
+.verdict.good{background:#0c5a3a;color:#9cffc6}.verdict.bad{background:#6a0f24;color:#ffc2cf}
+.good{color:#6dff9e}.bad{color:#ff7d95}
+.lanes{display:grid;gap:6px}
+.lane{display:grid;grid-template-columns:auto 26px minmax(0,1fr);grid-template-areas:"a v b" "r r r";gap:4px 6px;align-items:center;
+background:#0005;border:2px solid #fff2;border-radius:6px;padding:6px}
+.lane.target{border-color:var(--gold);cursor:pointer}
+.side-a{grid-area:a}.vsx{grid-area:v;font:8px "Press Start 2P",monospace;color:var(--rival);text-align:center}
+.side-b{grid-area:b;display:flex;flex-wrap:wrap;gap:6px}.result{grid-area:r;font:9px/1.6 "Press Start 2P",monospace;padding-left:2px}
+.open-slot{border:2px dashed #fff4;border-radius:6px;padding:10px;font:9px "Press Start 2P",monospace;color:var(--dim);flex:1;text-align:center}
+.chip.dies{position:relative}
+.chip.dies::after{content:"";position:absolute;inset:4px;background:linear-gradient(45deg,#0000 46%,#ff4d6dcc 46% 54%,#0000 54%),linear-gradient(-45deg,#0000 46%,#ff4d6dcc 46% 54%,#0000 54%);pointer-events:none}
+.lane.clash{animation:clash .25s steps(3)}
+@keyframes clash{0%{transform:translateX(-3px)}50%{transform:translateX(3px)}100%{transform:none}}
+.chip.boom{animation:boom .6s steps(4) forwards}
+@keyframes boom{0%{filter:brightness(3)}60%{opacity:1}100%{opacity:.15;filter:grayscale(1)}}
 :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 @media(prefers-reduced-motion:reduce){.dialog .more{animation:none}}
 </style>

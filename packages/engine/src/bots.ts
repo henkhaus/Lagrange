@@ -72,6 +72,23 @@ export function greedyBlocks(view: FactionView): Block[] {
       if (pick) blocks.push({ blocker: pick.id, attacker: a.id });
       else { unblocked += a.power; leftover.push(a); }
     }
+    // Gang blocks: two or more blockers whose combined power kills an attacker.
+    for (const a of [...leftover]) {
+      const gang: (typeof free)[number][] = [];
+      let power = 0;
+      for (const b of [...free].sort((x, y) => y.power - x.power)) {
+        if (power >= a.toughness) break;
+        gang.push(b);
+        power += b.keywords.includes("deathtouch") ? a.toughness : b.power;
+      }
+      if (gang.length < 2 || power < a.toughness) continue;
+      for (const b of gang) {
+        free.splice(free.indexOf(b), 1);
+        blocks.push({ blocker: b.id, attacker: a.id });
+      }
+      leftover.splice(leftover.indexOf(a), 1);
+      unblocked -= a.power;
+    }
     // Chump block the biggest remaining hits if the system would otherwise fall.
     for (const a of leftover) {
       if (unblocked < shields) break;
